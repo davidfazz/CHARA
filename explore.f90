@@ -75,9 +75,6 @@ contains
     enddo
     ns = 0
 
-    call lmtree%init(c_p, p_dnrg, p_dvec)
-    call tstree%init(c_p, p_dnrg, p_dvec)
-
 ! create initial pool of local minima.
 
     do i=1,p_pool
@@ -91,14 +88,6 @@ contains
       call explore_add_lm(xopt, pos)
       call potential_(xopt, energy, grad)
     enddo
-
-    print *,lmtree%height()
-
-    call lmtree%rebalance()
-
-    print *,lmtree%height()
-    stop
-
 
 ! start of the main algorithm.
 
@@ -166,7 +155,7 @@ contains
     double precision, dimension(c_n), intent(in) :: x     ! input state
     integer, intent(out) :: pos                           ! id of state
     double precision :: g(c_n), s, e, m(3)                ! properties of state
-    integer :: nev, zev                                ! iterators
+    integer :: i, nev, zev                                ! iterators
 
 ! at first, we calculate the energy and vibrational entropy.
 
@@ -180,20 +169,29 @@ contains
 
 ! see if lm is new.
 
-    pos = nm + 1
-    if (pos .le. p_nm) then 
-      call lmtree%insert(x, e, pos)
-      if (pos .gt. nm) then 
-        nm = nm + 1
+    pos = 0
+    do i=1,nm 
+      if (abs(e - mvec(i)%e) .lt. p_dnrg) then 
+        if (potential_distance(x, mvec(i)%x) .lt. p_dvec) then 
+          pos = i 
+          exit 
+        endif 
+      endif 
+    enddo
+
+    if (pos .eq. 0) then
+      if (nm + 1 .le. p_nm) then 
+        nm = nm + 1 
         mvec(nm)%x = x 
         mvec(nm)%e = e 
         mvec(nm)%s = s 
         mvec(nm)%m = m
         mvec(nm)%pos = nm 
+        pos = nm 
       endif
-    elseif (pos .gt. p_nm) then 
-      call lmtree%position(x, e, pos)
-    endif 
+    else
+      pos = -1
+    endif
 
     return
   end subroutine explore_add_lm
@@ -205,13 +203,22 @@ contains
     implicit none
     double precision, intent(in) :: x(c_n), evec(c_n)
     double precision :: g(c_n), xp(c_n), xm(c_n), s, e, ep, em
-    integer :: mpos, ppos, nev, j, zev, pos
+    integer :: i, mpos, ppos, nev, j, zev, pos
     logical :: conv
 
 ! at first, we calculate the energy and moment.
 
     call potential_(x, e, g)
-    call tstree%position(x, e, pos)
+    pos = 0
+    do i=1,ns 
+      if (abs(e - mvec(i)%e) .lt.p_dnrg) then 
+        if (potential_distance(x, mvec(i)%x) .lt. p_dvec) then 
+          pos = i 
+          exit 
+        endif 
+      endif
+    enddo
+
     if (pos .ge. 0) then 
       return 
     endif
@@ -257,11 +264,6 @@ contains
     svec(ns)%e = e
     svec(ns)%s = s
     svec(ns)%iloc = (/ mpos, ppos /)
-
-! we update transition state tree:
-
-    pos = ns
-    call tstree%insert(x, e, pos)
 
     return
   end subroutine explore_add_ts

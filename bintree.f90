@@ -259,8 +259,7 @@ contains
 
     nullify(super%left) 
     nullify(super%right)
-    
-    super%pos = 0 
+
     super%deg = 0
     super%right => tree%root
     head => super
