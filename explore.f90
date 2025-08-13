@@ -16,6 +16,7 @@ module explore
 
   double precision, private :: p_deps                 ! grad. conv. criterion
   double precision, private :: p_dnrg                 ! energy conv. criterion
+  double precision, private :: p_nnrg                 ! inverse energy criterion
   double precision, private :: p_dvec                 ! state conv. criterion
   double precision, private :: p_offset               ! size of saddle offset
   
@@ -211,15 +212,15 @@ contains
     call potential_(x, e, g)
     pos = 0
     do i=1,ns 
-      if (abs(e - mvec(i)%e) .lt.p_dnrg) then 
-        if (potential_distance(x, mvec(i)%x) .lt. p_dvec) then 
+      if (abs(e - svec(i)%e) .lt.p_dnrg) then 
+        if (potential_distance(x, svec(i)%x) .lt. p_dvec) then 
           pos = i 
           exit 
         endif 
       endif
     enddo
 
-    if (pos .ge. 0) then 
+    if (pos .gt. 0) then 
       return 
     endif
 
@@ -359,6 +360,7 @@ contains
     if (.not. found) then 
       p_dnrg = 1.d-4 
     endif 
+    p_nnrg = 1.d0/p_dnrg
 
     call reader_double('params.dat', 'explore_dvec', p_dvec, found, .false., &
                        istat, errmsg)
@@ -374,6 +376,99 @@ contains
 
     return
   end subroutine explore_readparms
+
+!...............................................................................
+! implementation of binary search. 
+  
+! insertion routine.
+
+  subroutine bs_insert(m, position)
+    type(t_lm), intent(in) :: m
+    integer, intent(out) :: position 
+    integer :: pos
+
+    call bs_lower_bound(m, pos)
+    if (pos .le. size(mvec)) then 
+      if (bs_compare(mvec(pos), m) .eq. 0) then 
+        position = pos 
+        return 
+      endif 
+    endif
+    
+    nm = nm + 1
+    mvec(1:nm) = [mvec(:pos-1), m, mvec(pos:nm)]
+    
+    return
+  end subroutine bs_insert
+
+! function to create energy key.
+
+  pure function bs_energy_key(energy) result(key)
+    double precision, intent(in) :: energy
+    integer :: key
+    
+    key = nint(energy*p_nnrg)
+
+    return 
+  end function bs_energy_key
+
+! function to compare two local minima with each other.
+
+  function bs_compare(m1, m2) result(sign)
+    type(t_lm), intent(in) :: m1, m2 
+    integer :: sign, ek1, ek2, i 
+
+! first compare energies.
+
+    ek1 = bs_energy_key(m1%e)
+    ek2 = bs_energy_key(m2%e)
+    if (ek1 .lt. ek2) then 
+      sign = -1
+      return 
+    elseif (ek1 .gt. ek2) then 
+      sign = 1
+      return 
+    endif 
+
+! tie in the energy key. compare coordinates lexicographically.
+
+    do i=1,c_n 
+      if (m1%x(i) .lt. m2%x(i) - 1.d-1) then 
+        sign = -1
+        return 
+      elseif (m1%x(i) .gt. m2%x(i) + 1.d-1) then 
+        sign = 1 
+        return 
+      endif
+    enddo
+    sign = 0
+
+    return 
+  end function bs_compare
+
+!...............................................................................
+! find lower bound.
+
+  subroutine bs_lower_bound(m, pos)
+    type(t_lm), intent(in) :: m
+    integer, intent(out) :: pos 
+    integer :: lo, hi, mid, cmp 
+
+    lo = 1 
+    hi = nm + 1
+    do while (lo .lt. hi) 
+      mid = (lo + hi)/2
+      cmp = bs_compare(mvec(mid), m)
+      if (cmp .lt. 0) then
+        lo = mid + 1
+      else
+        hi = mid 
+      endif 
+    enddo 
+    pos = lo 
+
+    return
+  end subroutine bs_lower_bound
 
 !...............................................................................
 
