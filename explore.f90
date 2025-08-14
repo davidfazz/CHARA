@@ -189,9 +189,9 @@ contains
         mvec(nm)%m = m
         mvec(nm)%pos = nm 
         pos = nm 
+      else 
+        pos = -1
       endif
-    else
-      pos = -1
     endif
 
     return
@@ -200,7 +200,7 @@ contains
 !...............................................................................
 ! routine to add a first-order saddle point to the current database:
 
-  subroutine explore_add_ts(x,evec)
+  subroutine explore_add_ts(x, evec)
     implicit none
     double precision, intent(in) :: x(c_n), evec(c_n)
     double precision :: g(c_n), xp(c_n), xm(c_n), s, e, ep, em
@@ -212,7 +212,7 @@ contains
     call potential_(x, e, g)
     pos = 0
     do i=1,ns 
-      if (abs(e - svec(i)%e) .lt.p_dnrg) then 
+      if (abs(e - svec(i)%e) .lt. p_dnrg) then 
         if (potential_distance(x, svec(i)%x) .lt. p_dvec) then 
           pos = i 
           exit 

@@ -4,7 +4,8 @@
 ifeq ($(BUILD),mac)
   FC = gfortran
   FFLAGS = -O3 -C -fopenmp -framework Accelerate -fbounds-check
-else ifeq ($(BUILD),linux)
+endif 
+ifeq ($(BUILD),linux)
   FC = ifort 
   FFLAGS = -O3 -C -fopenmp -qmkl -no-wrap-margin
 endif
